@@ -1,0 +1,57 @@
+{
+  "name": "Sample Developer",
+  "headline": "Open-source project showcase · Example profile",
+  "intro": "I build useful software and learn by trying ideas in the open.",
+  "animated_lines": [
+    "Building useful software",
+    "Learning by making",
+    "Turning ideas into code"
+  ],
+  "about": "I am interested in well-crafted developer tools, thoughtful interfaces, and projects that solve practical problems.",
+  "technologies": ["C", "TypeScript", "Python", "Go", "Git"],
+  "socials": [
+    {"label": "GitHub", "url": "https://github.com"}
+  ],
+  "projects": [
+    {
+      "title": "CPython",
+      "eyebrow": "OPEN-SOURCE REFERENCE",
+      "description": "The reference implementation of Python, including its interpreter and standard library.",
+      "tags": ["C", "Python", "PSF"],
+      "url": "https://github.com/python/cpython",
+      "icon": "terminal"
+    },
+    {
+      "title": "TypeScript",
+      "eyebrow": "OPEN-SOURCE REFERENCE",
+      "description": "JavaScript with syntax for types, plus tools for building and checking programs.",
+      "tags": ["TypeScript", "JavaScript", "Microsoft"],
+      "url": "https://github.com/microsoft/TypeScript",
+      "icon": "code"
+    },
+    {
+      "title": "FastAPI",
+      "eyebrow": "OPEN-SOURCE REFERENCE",
+      "description": "A modern Python framework for building APIs with type hints and automatic docs.",
+      "tags": ["Python", "API", "Web"],
+      "url": "https://github.com/fastapi/fastapi",
+      "icon": "map"
+    },
+    {
+      "title": "Git",
+      "eyebrow": "OPEN-SOURCE REFERENCE",
+      "description": "A distributed version control system used to track and share software projects.",
+      "tags": ["C", "Git", "Versioning"],
+      "url": "https://github.com/git/git",
+      "icon": "cube"
+    }
+  ],
+  "colors": {
+    "dark": {"background": "#111922", "border": "#2B3D4B", "surface": "#1A2B39", "title": "#F3F7FA", "body": "#B4C2CC", "eyebrow": "#8EAAB8", "accent": "#55C7BE", "tag_background": "#202F3C", "tag_text": "#C7D4DE"},
+    "light": {"background": "#F8FAFC", "border": "#CAD6E0", "surface": "#E8F3F7", "title": "#172432", "body": "#425567", "eyebrow": "#52697A", "accent": "#148B8E", "tag_background": "#ECF1F5", "tag_text": "#3F5060"}
+  },
+  "branding": {
+    "mark_path": null,
+    "attribution_url": "https://github.com/itsCarlosDev/modern-github-profile-readme"
+  }
+}

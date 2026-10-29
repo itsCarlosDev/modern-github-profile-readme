@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+dist/
+/.verify-profile-readme-*/
+/profile-readme-cards-verify-*/
+/verification-work/
+*.profile-readme-cards*.bak

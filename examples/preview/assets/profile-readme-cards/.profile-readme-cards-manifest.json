@@ -1,0 +1,12 @@
+{
+  "files": [
+    "projects/cpython-dark.svg",
+    "projects/cpython-light.svg",
+    "projects/fastapi-dark.svg",
+    "projects/fastapi-light.svg",
+    "projects/git-dark.svg",
+    "projects/git-light.svg",
+    "projects/typescript-dark.svg",
+    "projects/typescript-light.svg"
+  ]
+}

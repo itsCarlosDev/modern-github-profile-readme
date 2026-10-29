@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="264" viewBox="-10 -4 640 264" role="img" aria-labelledby="title desc">
+<title id="title">CPython</title><desc id="desc">The reference implementation of Python, including its interpreter and standard library.</desc>
+<rect x="1" y="1" width="618" height="254" rx="19" fill="#F8FAFC" stroke="#CAD6E0" stroke-width="2"/>
+<rect x="26" y="27" width="84" height="89" rx="21" fill="#E8F3F7"/><g fill="none" stroke="#148B8E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="44" y="57" width="49" height="39" rx="6"/><path d="m54 69 9 7-9 7m17 2h12"/></g>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif">
+<text x="129" y="49" font-size="12" letter-spacing="1.5" font-weight="700" fill="#52697A">OPEN-SOURCE REFERENCE</text>
+<text x="127" y="91" font-size="31" font-weight="700" fill="#172432">CPython</text><text x="34" y="154" font-size="19" fill="#425567">The reference implementation of Python, including its</text><text x="34" y="179" font-size="19" fill="#425567">interpreter and standard library.</text><rect x="36" y="211" width="34" height="28" rx="9" fill="#ECF1F5"/><text x="47" y="230" font-size="14" fill="#3F5060">C</text><rect x="80" y="211" width="72" height="28" rx="9" fill="#ECF1F5"/><text x="91" y="230" font-size="14" fill="#3F5060">Python</text><rect x="162" y="211" width="52" height="28" rx="9" fill="#ECF1F5"/><text x="173" y="230" font-size="14" fill="#3F5060">PSF</text>
+<path d="M560 220h22m-9-9 9 9-9 9" fill="none" stroke="#148B8E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg>

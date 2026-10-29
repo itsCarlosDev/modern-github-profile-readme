@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="264" viewBox="-10 -4 640 264" role="img" aria-labelledby="title desc">
+<title id="title">TypeScript</title><desc id="desc">JavaScript with syntax for types, plus tools for building and checking programs.</desc>
+<rect x="1" y="1" width="618" height="254" rx="19" fill="#F8FAFC" stroke="#CAD6E0" stroke-width="2"/>
+<rect x="26" y="27" width="84" height="89" rx="21" fill="#E8F3F7"/><g fill="none" stroke="#148B8E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m52 67-13 14 13 14m32-28 13 14-13 14M74 59 61 102"/></g>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif">
+<text x="129" y="49" font-size="12" letter-spacing="1.5" font-weight="700" fill="#52697A">OPEN-SOURCE REFERENCE</text>
+<text x="127" y="91" font-size="31" font-weight="700" fill="#172432">TypeScript</text><text x="34" y="154" font-size="19" fill="#425567">JavaScript with syntax for types, plus tools for building</text><text x="34" y="179" font-size="19" fill="#425567">and checking programs.</text><rect x="36" y="211" width="100" height="28" rx="9" fill="#ECF1F5"/><text x="47" y="230" font-size="14" fill="#3F5060">TypeScript</text><rect x="146" y="211" width="100" height="28" rx="9" fill="#ECF1F5"/><text x="157" y="230" font-size="14" fill="#3F5060">JavaScript</text><rect x="256" y="211" width="94" height="28" rx="9" fill="#ECF1F5"/><text x="267" y="230" font-size="14" fill="#3F5060">Microsoft</text>
+<path d="M560 220h22m-9-9 9 9-9 9" fill="none" stroke="#148B8E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg>
