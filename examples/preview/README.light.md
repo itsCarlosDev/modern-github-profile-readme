@@ -16,8 +16,10 @@ I am interested in well-crafted developer tools, thoughtful interfaces, and proj
 
 ## Featured projects
 
-<p align="center"><a href="https://github.com/python/cpython"><img src="assets/profile-readme-cards/projects/cpython-light.svg" width="49.8%" alt="CPython: The reference implementation of Python, including its interpreter and standard library."/></a><a href="https://github.com/microsoft/TypeScript"><img src="assets/profile-readme-cards/projects/typescript-light.svg" width="49.8%" alt="TypeScript: JavaScript with syntax for types, plus tools for building and checking programs."/></a></p>
-<p align="center"><a href="https://github.com/fastapi/fastapi"><img src="assets/profile-readme-cards/projects/fastapi-light.svg" width="49.8%" alt="FastAPI: A modern Python framework for building APIs with type hints and automatic docs."/></a><a href="https://github.com/git/git"><img src="assets/profile-readme-cards/projects/git-light.svg" width="49.8%" alt="Git: A distributed version control system used to track and share software projects."/></a></p>
+<p align="center"><a href="https://github.com/python/cpython"><img src="assets/profile-readme-cards/projects/cpython-light.svg" width="640" alt="CPython: The reference implementation of Python, including its interpreter and standard library."/></a></p>
+<p align="center"><a href="https://github.com/microsoft/TypeScript"><img src="assets/profile-readme-cards/projects/typescript-light.svg" width="640" alt="TypeScript: JavaScript with syntax for types, plus tools for building and checking programs."/></a></p>
+<p align="center"><a href="https://github.com/fastapi/fastapi"><img src="assets/profile-readme-cards/projects/fastapi-light.svg" width="640" alt="FastAPI: A modern Python framework for building APIs with type hints and automatic docs."/></a></p>
+<p align="center"><a href="https://github.com/git/git"><img src="assets/profile-readme-cards/projects/git-light.svg" width="640" alt="Git: A distributed version control system used to track and share software projects."/></a></p>
 
 ## Technologies
 

@@ -51,7 +51,8 @@
     "light": {"background": "#F8FAFC", "border": "#CAD6E0", "surface": "#E8F3F7", "title": "#172432", "body": "#425567", "eyebrow": "#52697A", "accent": "#148B8E", "tag_background": "#ECF1F5", "tag_text": "#3F5060"}
   },
   "branding": {
-    "mark_path": null,
+    "enabled": false,
+    "mark_path": "assets/branding/infinite-triangle.svg",
     "attribution_url": "https://github.com/itsCarlosDev/modern-github-profile-readme"
   }
 }

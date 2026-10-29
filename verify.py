@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -75,6 +76,12 @@ def verify_repository_preview(config: dict) -> None:
     require(generate.START in readme and generate.END in readme, "Root README must contain the managed profile block")
     require(generate.PRESENTATION_START in readme and generate.PRESENTATION_END in readme, "Root README must link visitors to template setup instructions")
     require("TEMPLATE.md" in readme and "public upstream projects" in readme, "Root demo must explain its sample content and link to setup instructions")
+    require('width="49.8%"' not in generated, "Project cards must not be forced into two narrow columns")
+    featured = re.search(r"## Featured projects\n\n(.*?)(?:\n## Technologies|\n---)", generated, re.DOTALL)
+    require(featured is not None, "Generated profile must include the project section")
+    project_rows = re.findall(r'<p align="center">.*?</p>', featured.group(1))
+    require(len(project_rows) == len(config["projects"]), "Each project card must have its own centered row")
+    require(all(row.count("<picture>") == 1 and 'width="640"' in row for row in project_rows), "Each project row must display one responsive 640px card")
     template_url = config["branding"]["attribution_url"]
     require(f"[Modern GitHub Profile README](<{template_url}>)" in generated, "Template attribution destination or label is wrong")
     require(f"[itsCarlosDev/itsCarlosDev](<{generate.SOURCE_URL}>)" in generated, "Original card-layout authorship credit is missing")
@@ -110,11 +117,46 @@ def verify_repository_preview(config: dict) -> None:
             require((PREVIEW / src).is_file(), f"Missing {theme} preview card: {src}")
 
 
+def verify_screenshots() -> int:
+    expected = {
+        "cards-layout-light.png": (640, 1104),
+        "cards-layout-dark.png": (640, 1104),
+        "profile-cards-mobile-light.png": (360, 621),
+        "profile-cards-mobile-dark.png": (360, 621),
+        "card-width-audit.png": (440, 753),
+    }
+    for name, dimensions in expected.items():
+        path = ROOT / "examples" / "screenshots" / name
+        data = path.read_bytes()
+        require(len(data) > 1000 and data.startswith(b"\x89PNG\r\n\x1a\n"), f"Missing or empty rendered PNG: {name}")
+        actual = struct.unpack(">II", data[16:24])
+        require(actual == dimensions, f"Unexpected rendered screenshot dimensions for {name}: {actual}")
+    return len(expected)
+
+
 def verify_cards(config: dict) -> int:
     card_files = list(ASSETS.rglob("*.svg"))
     require(len(card_files) == len(config["projects"]) * 2, "Template repository must include every generated light/dark card")
     require((ASSETS / generate.MANIFEST).is_file(), "Generated assets need an ownership manifest")
-    mark_path = generate.resolve_mark_path(ROOT / "profile.json", config)
+    require(config["branding"].get("enabled") is False, "The original triangle watermark must be disabled by default")
+    enabled_brand = json.loads(json.dumps(config))
+    enabled_brand["branding"]["enabled"] = True
+    mark_path = generate.resolve_mark_path(ROOT / "profile.json", enabled_brand)
+    require(mark_path is not None and mark_path.name == "infinite-triangle.svg", "The original triangle SVG must remain available as an option")
+    no_mark = json.loads(json.dumps(config))
+    require(generate.resolve_mark_path(ROOT / "profile.json", no_mark) is None, "branding.enabled=false must disable the watermark")
+    default_mark_path = generate.resolve_mark_path(ROOT / "profile.json", config)
+    require(default_mark_path is None, "Default generated cards must not contain the watermark")
+    sample_project = config["projects"][0]
+    light_marked = generate.svg_card(sample_project, "light", {**generate.DEFAULT_COLORS["light"], **config["colors"]["light"]}, mark_path)
+    dark_marked = generate.svg_card(sample_project, "dark", {**generate.DEFAULT_COLORS["dark"], **config["colors"]["dark"]}, mark_path)
+    require('x="578"' in light_marked and 'y="24"' in light_marked and 'width="35"' in light_marked and 'height="35"' in light_marked and 'opacity="0.25"' in light_marked, "Watermark size, position, or opacity changed")
+    require(578 >= 129 + 445 and 24 + 35 <= 75 and 578 + 35 <= 619, "Watermark must remain clear of project titles and inside the card border")
+    require(35 * 320 / 640 >= 17 and 0.25 * 100 >= 24, "Watermark must remain legible at a 320px card width")
+    require('fill="#148B8E"' in light_marked and 'fill="#55C7BE"' in dark_marked, "Watermark tint must follow each theme accent")
+    disabled_card = generate.svg_card(sample_project, "light", {**generate.DEFAULT_COLORS["light"], **config["colors"]["light"]}, None)
+    disabled_config_card = generate.svg_card(sample_project, "light", {**generate.DEFAULT_COLORS["light"], **config["colors"]["light"]}, generate.resolve_mark_path(ROOT / "profile.json", no_mark))
+    require(disabled_card == disabled_config_card and disabled_card.count("<svg ") == 1, "Disabled watermark must not be emitted")
     for project in config["projects"]:
         stem = generate.slug(project["title"]) or "project"
         for theme in ("light", "dark"):
@@ -122,7 +164,7 @@ def verify_cards(config: dict) -> int:
             require(path.is_file(), f"Missing distributed project card: {path.name}")
             root = ET.fromstring(path.read_text(encoding="utf-8"))
             palette = {**generate.DEFAULT_COLORS[theme], **config.get("colors", {}).get(theme, {})}
-            expected_markup = generate.svg_card(project, theme, palette, mark_path)
+            expected_markup = generate.svg_card(project, theme, palette, default_mark_path)
             require(path.read_text(encoding="utf-8") == expected_markup, f"Distributed card is stale relative to profile.json: {path.name}")
             require(root.attrib.get("width") == "640" and root.attrib.get("height") == "264", f"Incorrect intrinsic card size: {path.name}")
             require(root.attrib.get("viewBox") == "-10 -4 640 264", f"Incorrect card viewBox: {path.name}")
@@ -135,8 +177,8 @@ def verify_cards(config: dict) -> int:
                     require(generate.estimated_width(value, font) <= 445, f"Title text may exceed the card at 640 px: {path.name}: {value}")
                 elif baseline in {154, 179}:
                     require(generate.estimated_width(value, font) <= 525, f"Description may exceed the card at 640 px: {path.name}: {value}")
-            # SVG scaling is proportional; check estimated bounds at 224, 448, and 640 CSS px.
-            for display_width in (224, 448, 640):
+            # SVG scaling is proportional; check each requested actual CSS width.
+            for display_width in (160, 180, 240, 320, 440, 640):
                 scale = display_width / 640
                 for node in texts:
                     value = "".join(node.itertext())
@@ -160,7 +202,7 @@ def verify_security_and_determinism(config: dict) -> None:
     special["colors"]["dark"]["accent"] = "#E36721"
     special["projects"] = [
         {"title": 'R&D "Maps" <V2>', "eyebrow": "OPEN & CLEAR", "description": 'Long copy with <angles>, "quotes", C++, café, naïve, Ω, and 東京 that still wraps cleanly in the card.', "tags": ["C++", "R&D", "v2.0"], "url": "https://example.com/project?view=map%26data", "icon": "map"},
-        {"title": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "eyebrow": "LONG TITLE", "description": "A second project checks the two-column row and a very wide title.", "tags": ["C", "Maps"], "url": "https://example.com/long-title", "icon": "code"},
+        {"title": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "eyebrow": "LONG TITLE", "description": "A second project checks its stacked row and a very wide title.", "tags": ["C", "Maps"], "url": "https://example.com/long-title", "icon": "code"},
     ]
     generate.validate_config(special)
     readme1 = generate.render_readme(special)
@@ -219,6 +261,9 @@ def verify_install_flows(config: dict) -> None:
         temp = Path(temp_name)
         bundle = temp / "bundle"
         config_file = temp / "bundle-config.json"
+        bundled_mark = temp / config["branding"]["mark_path"]
+        bundled_mark.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / config["branding"]["mark_path"], bundled_mark)
         config_file.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         bundle_run = run_generator("--config", str(config_file), "--output-dir", str(bundle), "--theme-previews", cwd=ROOT)
         require(bundle_run.returncode == 0, f"Bundle generation failed: {bundle_run.stderr}")
@@ -337,12 +382,14 @@ def verify_install_flows(config: dict) -> None:
 def main() -> int:
     config = generate.validate_config(json.loads((ROOT / "profile.json").read_text(encoding="utf-8")))
     verify_repository_preview(config)
+    screenshot_count = verify_screenshots()
     card_count = verify_cards(config)
     verify_security_and_determinism(config)
     verify_install_flows(config)
     print("PASS: root demo, template-only installation message, and both visible credits")
     print(f"PASS: adaptive/light/dark previews and {card_count} distributed card assets")
-    print("PASS: 224px, 448px, and 640px vector-bound estimates; long/special text; HTTPS and SVG input safety")
+    print(f"PASS: {screenshot_count} non-empty PNG previews have the expected desktop, mobile, and exact-width dimensions")
+    print("PASS: 160px, 180px, 240px, 320px, 440px, and 640px vector-bound estimates; long/special text; HTTPS and SVG input safety")
     print("PASS: new full-profile installation; cards-only integration/update, no duplicated headings, backups, and legacy --append alias")
     print("PASS: custom light/dark accent colors flow into the animated header and cards")
     print("NOTE: these are local structural/layout checks, not a browser or GitHub rendering test.")

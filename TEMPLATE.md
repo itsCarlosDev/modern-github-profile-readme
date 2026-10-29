@@ -8,7 +8,7 @@ This repository is a GitHub Profile README template. The root `README.md` is a c
 - Description: `A reusable GitHub Profile README template with theme-aware SVG project cards and a zero-dependency Python generator.`
 - Topics: `github-profile-readme`, `readme-template`, `svg`, `python`, `github-profile`
 
-The template and generator are maintained at [itsCarlosDev/modern-github-profile-readme](https://github.com/itsCarlosDev/modern-github-profile-readme); the card layout is adapted from [itsCarlosDev/itsCarlosDev](https://github.com/itsCarlosDev/itsCarlosDev). The original inverted-triangle logo is not present in the available source files, so its integration remains pending. The generator will not create a substitute. Generated profiles link visibly to the template and retain a separate credit to the original profile.
+The template and generator are maintained at [itsCarlosDev/modern-github-profile-readme](https://github.com/itsCarlosDev/modern-github-profile-readme); the card layout is adapted from [itsCarlosDev/itsCarlosDev](https://github.com/itsCarlosDev/itsCarlosDev). The original infinite-triangle logo is included in `assets/branding/`; it is off in generated cards by default and can be enabled optionally. Generated profiles link visibly to the template and retain a separate credit to the original profile.
 
 ## Create a new profile
 
@@ -82,6 +82,10 @@ Example project entry:
 
 Names and labels are escaped before being placed in generated HTML/SVG. URLs are restricted to HTTPS. The `about` field is plain text; line breaks are preserved, while HTML is escaped. The optional brand mark must be a relative path beside `profile.json` (or below it), no larger than 500 KB. SVG marks are restricted to a self-contained subset of paths, shapes, and gradients; scripts, event handlers, external images, and absolute paths are rejected. PNG is embedded as data in the card SVG.
 
+### Optional card watermark
+
+`profile.json` includes the original infinite-triangle asset, with `branding.enabled` set to `false` by default. To use it as a card watermark, set this value to `true`. The generator converts its SVG paths to each theme's configured accent color and applies 25% opacity at 35 × 35 px. Keep the separate Markdown template attribution in your profile; it remains visible independently of the card image and watermark setting.
+
 ## Preview and verification
 
 - [Adaptive preview](examples/preview/README.md) uses GitHub's light/dark preference switch.
@@ -91,11 +95,27 @@ Names and labels are escaped before being placed in generated HTML/SVG. URLs are
 
 ### Rendered card layouts
 
-These previews were rasterized from the generated SVGs with `resvg_py`. They show the two-column card arrangement in both palettes; individual cards are also available at 640, 448, and 320 pixels wide in `examples/screenshots/`.
+The cards are listed in one column at their 640 px design width. GitHub scales oversized images to fit narrower content areas, so desktop keeps the full-sized design while mobile avoids squeezing two cards side by side. GitHub's README sanitizer removes inline CSS and classes, so a media-query layout switch cannot be relied on here. The captures below were rasterized from the SVGs with `resvg_py`; they are local previews, not GitHub renders.
 
-| Light mode | Dark mode |
-| --- | --- |
-| ![Light mode card layout](examples/screenshots/cards-layout-light.png) | ![Dark mode card layout](examples/screenshots/cards-layout-dark.png) |
+**Desktop · light · 640 px design width**
+
+![Desktop profile cards in light mode at their 640px design width](examples/screenshots/cards-layout-light.png)
+
+**Mobile · light · 360 px available width**
+
+![Mobile profile cards in light mode at 360px available width](examples/screenshots/profile-cards-mobile-light.png)
+
+**Desktop · dark · 640 px design width**
+
+![Desktop profile cards in dark mode at their 640px design width](examples/screenshots/cards-layout-dark.png)
+
+**Mobile · dark · 360 px available width**
+
+![Mobile profile cards in dark mode at 360px available width](examples/screenshots/profile-cards-mobile-dark.png)
+
+The width diagnostic renders one card at exactly 160, 180, 240, 320, and 440 CSS pixels. Widths below 320 px are useful for stress testing but too narrow for the secondary labels and chips to read comfortably; use the full column whenever the profile content allows it.
+
+![Single project card rendered at five exact CSS widths for a legibility diagnostic](examples/screenshots/card-width-audit.png)
 
 Run `py -3 verify.py` on Windows or `python3 verify.py` on macOS/Linux. It checks the generated README, Markdown credit, relative image links, card XML, theme palettes, wrapped copy, filenames, and security cases. This is a local structural and layout-bound check; it does not emulate GitHub's image proxy or sanitizer. Review the Markdown in a GitHub preview after uploading to a private profile repository, before making it public.
 

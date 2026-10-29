@@ -136,6 +136,11 @@ def validate_config(config: object) -> dict:
     mark_path = branding.get("mark_path")
     if mark_path is not None and (not isinstance(mark_path, str) or not mark_path.strip()):
         raise ValueError("branding.mark_path must be null or a relative SVG/PNG path")
+    mark_enabled = branding.get("enabled", mark_path is not None)
+    if not isinstance(mark_enabled, bool):
+        raise ValueError("branding.enabled must be a boolean")
+    if mark_enabled and mark_path is None:
+        raise ValueError("branding.mark_path is required when branding.enabled is true")
     return config
 
 
@@ -189,7 +194,10 @@ def wrap_lines(text: str, width: float, font_size: int, max_lines: int) -> list[
 
 
 def resolve_mark_path(config_path: Path, config: dict) -> Path | None:
-    configured = config.get("branding", {}).get("mark_path")
+    branding = config.get("branding", {})
+    configured = branding.get("mark_path")
+    if not branding.get("enabled", configured is not None):
+        return None
     if not configured:
         return None
     raw_path = Path(configured)
@@ -253,17 +261,22 @@ def sanitize_svg_mark(raw: bytes) -> ET.Element:
     return clean_root
 
 
-def mark_markup(mark_path: Path | None, x: int, y: int, size: int) -> str:
+def mark_markup(mark_path: Path | None, x: int, y: int, size: int, color: str, opacity: float = 0.25) -> str:
     if mark_path is None:
         return ""
     if mark_path.suffix.lower() == ".png":
         data = base64.b64encode(mark_path.read_bytes()).decode("ascii")
-        return f'<image x="{x}" y="{y}" width="{size}" height="{size}" href="data:image/png;base64,{data}" aria-hidden="true"/>'
+        return f'<image x="{x}" y="{y}" width="{size}" height="{size}" opacity="{opacity:.2f}" href="data:image/png;base64,{data}" aria-hidden="true"/>'
     root = sanitize_svg_mark(mark_path.read_bytes())
     root.set("x", str(x))
     root.set("y", str(y))
     root.set("width", str(size))
     root.set("height", str(size))
+    root.set("opacity", f"{opacity:.2f}")
+    for node in root.iter():
+        for attribute in ("fill", "stroke"):
+            if attribute in node.attrib and node.attrib[attribute].lower() not in {"none", "transparent"}:
+                node.set(attribute, color)
     ET.register_namespace("", SVG_NS)
     markup = ET.tostring(root, encoding="unicode")
     return markup
@@ -292,7 +305,7 @@ def svg_card(project: dict, theme: str, palette: dict, mark_path: Path | None) -
         width = math.ceil(estimated_width(tag, 14) + 24)
         tag_items.append(f'<rect x="{cursor}" y="211" width="{width}" height="28" rx="9" fill="{palette["tag_background"]}"/><text x="{cursor + 11}" y="230" font-size="14" fill="{palette["tag_text"]}">{esc(tag)}</text>')
         cursor += width + 10
-    mark = mark_markup(mark_path, 572, 28, 22)
+    mark = mark_markup(mark_path, 578, 24, 35, palette["accent"], opacity=0.25)
     return f'''<svg xmlns="{SVG_NS}" width="640" height="264" viewBox="-10 -4 640 264" role="img" aria-labelledby="title desc">
 <title id="title">{esc(project["title"])}</title><desc id="desc">{esc(project["description"])}</desc>
 <rect x="1" y="1" width="618" height="254" rx="19" fill="{palette["background"]}" stroke="{palette["border"]}" stroke-width="2"/>
@@ -332,12 +345,11 @@ def render_project_rows(config: dict, forced_theme: str | None = None, asset_pre
         alt = esc(f'{project["title"]}: {project["description"]}')
         if forced_theme:
             image = light if forced_theme == "light" else dark
-            card = f'<a href="{esc(project["url"])}"><img src="{image}" width="49.8%" alt="{alt}"/></a>'
+            card = f'<a href="{esc(project["url"])}"><img src="{image}" width="640" alt="{alt}"/></a>'
         else:
-            card = f'<a href="{esc(project["url"])}"><picture><source media="(prefers-color-scheme: dark)" srcset="{dark}"/><source media="(prefers-color-scheme: light)" srcset="{light}"/><img src="{light}" width="49.8%" alt="{alt}"/></picture></a>'
-        cards.append(card)
-    rows = ['<p align="center">' + "".join(cards[i:i + 2]) + "</p>" for i in range(0, len(cards), 2)]
-    return "\n".join(rows)
+            card = f'<a href="{esc(project["url"])}"><picture><source media="(prefers-color-scheme: dark)" srcset="{dark}"/><source media="(prefers-color-scheme: light)" srcset="{light}"/><img src="{light}" width="640" alt="{alt}"/></picture></a>'
+        cards.append(f'<p align="center">{card}</p>')
+    return "\n".join(cards)
 
 
 def render_cards_only(config: dict, asset_prefix: str = ASSET_PREFIX) -> str:
