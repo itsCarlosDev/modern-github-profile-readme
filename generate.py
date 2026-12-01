@@ -459,10 +459,18 @@ def backup_path(path: Path) -> Path:
     return candidate
 
 
+def checked_directory(path: Path) -> None:
+    # Reject symlinks (including dangling ones) and directory redirects/junctions.
+    if path.is_symlink() or path.resolve() != path:
+        raise ValueError(f"Refusing to write through redirected directory: {path}")
+    if path.exists() and not path.is_dir():
+        raise ValueError(f"Expected a directory: {path}")
+
+
 def safe_asset_directory(target_dir: Path, has_markers: bool) -> Path:
     asset_dir = target_dir / ASSET_PREFIX
-    if asset_dir.is_symlink():
-        raise ValueError("The generated asset directory is a symlink; refusing to write outside the profile repository")
+    checked_directory(asset_dir.parent)
+    checked_directory(asset_dir)
     if asset_dir.exists():
         marker = asset_dir / MANIFEST
         if marker.is_symlink():
@@ -471,47 +479,59 @@ def safe_asset_directory(target_dir: Path, has_markers: bool) -> Path:
             raise ValueError("The generated asset directory already contains unowned files; move them before installing")
         if marker.is_file() and not has_markers:
             raise ValueError("Generated card assets already exist but README has no template markers; refusing to mix installations")
-        if (asset_dir / "projects").is_symlink():
-            raise ValueError("The generated projects directory is a symlink")
+        checked_directory(asset_dir / "projects")
     return asset_dir
 
 
-def write_profile_assets(asset_dir: Path, files: dict[str, str]) -> None:
-    asset_dir.mkdir(parents=True, exist_ok=True)
+def plan_profile_assets(asset_dir: Path, files: dict[str, str]) -> set[str]:
+    """Preflight every reserved asset before backing up, deleting or writing anything."""
+    checked_directory(asset_dir.parent)
+    checked_directory(asset_dir)
     projects_dir = asset_dir / "projects"
-    if projects_dir.is_symlink():
-        raise ValueError("Refusing to write through a symlinked projects directory")
+    checked_directory(projects_dir)
     manifest_path = asset_dir / MANIFEST
-    if manifest_path.is_symlink():
-        raise ValueError("Refusing to write through a symlinked generated asset manifest")
-    previous: list[str] = []
+    if manifest_path.is_symlink() or (manifest_path.exists() and not manifest_path.is_file()):
+        raise ValueError("The generated asset manifest is not a regular file")
+    previous: set[str] = set()
     if manifest_path.is_file():
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            previous = manifest["files"]
+            entries = manifest["files"]
         except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
             raise ValueError("Generated asset manifest is invalid; no assets were changed") from error
-        if not isinstance(previous, list) or any(not isinstance(item, str) for item in previous):
-            raise ValueError("Generated asset manifest is invalid; no assets were changed")
-    for relative in previous:
-        stale = Path(relative)
-        if stale.is_absolute() or PureWindowsPath(relative).is_absolute() or ".." in stale.parts:
-            raise ValueError("Generated asset manifest contains an unsafe path; no assets were changed")
-        if relative not in files:
-            stale_path = asset_dir / stale
-            try:
-                stale_path.resolve().relative_to(asset_dir.resolve())
-            except ValueError as error:
-                raise ValueError("Generated asset manifest escapes its reserved directory") from error
-            if stale_path.is_symlink():
-                raise ValueError(f"Refusing to remove a symlinked generated asset: {relative}")
-            if stale_path.is_file():
-                stale_path.unlink()
-    for relative, content in files.items():
+        if not isinstance(entries, list) or any(
+            not isinstance(item, str) or not re.fullmatch(r"projects/[a-z0-9_-]+-(?:light|dark)\.svg", item)
+            for item in entries
+        ) or len(set(entries)) != len(entries):
+            raise ValueError("Generated asset manifest contains invalid or unsafe paths; no assets were changed")
+        previous = set(entries)
+
+    if asset_dir.exists():
+        for path in asset_dir.iterdir():
+            if path.name not in {MANIFEST, "projects"}:
+                raise ValueError(f"The generated asset directory contains unowned files: {path.name}")
+    if projects_dir.exists():
+        for path in projects_dir.iterdir():
+            relative = f"projects/{path.name}"
+            if relative not in previous:
+                raise ValueError(f"The generated asset directory contains unowned files: {relative}")
+            if path.is_symlink() or not path.is_file():
+                raise ValueError(f"Generated asset is not a regular file: {relative}")
+    for relative in files:
         path = asset_dir / relative
-        if path.is_symlink():
-            raise ValueError(f"Refusing to overwrite a symlinked generated asset: {relative}")
-        write_utf8(path, content)
+        if path.is_symlink() or (path.exists() and (relative not in previous or not path.is_file())):
+            raise ValueError(f"Refusing to overwrite an unowned or redirected asset: {relative}")
+    return previous
+
+
+def write_profile_assets(asset_dir: Path, files: dict[str, str], previous: set[str]) -> None:
+    # All paths and ownership have been checked before any mutations.
+    for relative in sorted(previous - files.keys()):
+        stale_path = asset_dir / relative
+        if stale_path.is_file():
+            stale_path.unlink()
+    for relative, content in files.items():
+        write_utf8(asset_dir / relative, content)
     write_utf8(asset_dir / MANIFEST, json.dumps({"files": sorted(files)}, indent=2) + "\n")
 
 
@@ -543,6 +563,7 @@ def install_profile(config: dict, mark_path: Path | None, target_dir: Path, card
     has_managed_markers = has_full_markers or has_cards_markers
     asset_dir = safe_asset_directory(target_dir, has_managed_markers)
     files = profile_assets(config, mark_path)
+    previous = plan_profile_assets(asset_dir, files)
     if exists:
         print(f"WARNING: {action} in {readme_path}. The current README will be backed up before writing.")
         if not assume_yes:
@@ -552,7 +573,7 @@ def install_profile(config: dict, mark_path: Path | None, target_dir: Path, card
                 raise ValueError("Cancelled; no files were changed")
         backup = backup_path(readme_path)
         print(f"Backup: {backup.name}")
-    write_profile_assets(asset_dir, files)
+    write_profile_assets(asset_dir, files, previous)
     write_utf8(readme_path, updated)
     return f"Installed profile README and {len(files)} cards in {target_dir}"
 
@@ -570,16 +591,15 @@ def generate_bundle(config: dict, mark_path: Path | None, output_dir: Path, them
         raise ValueError("A generated output path is a symlink; refusing to follow it")
     if existing_outputs and not assume_yes:
         raise ValueError(f"Output already exists ({', '.join(path.name for path in existing_outputs)}); use --yes to confirm overwriting this generated bundle")
-    asset_dir = output_dir / ASSET_PREFIX
-    if asset_dir.exists() and not (asset_dir / MANIFEST).is_file() and any(asset_dir.iterdir()):
-        raise ValueError(f"{asset_dir} contains unowned files; refusing to overwrite")
+    asset_dir = safe_asset_directory(output_dir, has_markers=True)
+    previous = plan_profile_assets(asset_dir, files)
     if existing_outputs:
         print(f"WARNING: replacing generated output files in {output_dir}; previous files will be backed up.")
         for path in existing_outputs:
             if path.is_symlink():
                 raise ValueError(f"Refusing to overwrite a symlink: {path.name}")
             print(f"Backup: {backup_path(path).name}")
-    write_profile_assets(asset_dir, files)
+    write_profile_assets(asset_dir, files, previous)
     write_utf8(readme_path, render_readme(config))
     if theme_previews:
         write_utf8(output_dir / "README.light.md", render_readme(config, forced_theme="light"))

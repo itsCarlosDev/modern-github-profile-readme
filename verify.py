@@ -379,6 +379,68 @@ def verify_install_flows(config: dict) -> None:
         require((conflicted / "README.md").read_text(encoding="utf-8") == conflict_readme, "Asset collision refusal changed the existing README")
 
 
+def verify_asset_ownership() -> None:
+    with WorkspaceTemporaryDirectory() as temp_name:
+        temp = Path(temp_name)
+        target = temp / "owned-profile"
+        target.mkdir()
+        (target / "README.md").write_text("# Existing profile\n", encoding="utf-8")
+        args = ("--target-dir", str(target), "--install", "--cards-only", "--yes")
+        result = run_generator(*args, cwd=ROOT)
+        require(result.returncode == 0, f"Initial cards-only setup failed: {result.stderr}")
+        asset_dir = target / generate.ASSET_PREFIX
+        manifest = asset_dir / generate.MANIFEST
+        original_manifest = manifest.read_bytes()
+
+        def snapshot(directory: Path) -> dict[str, bytes]:
+            return {file.relative_to(directory).as_posix(): file.read_bytes()
+                    for file in directory.rglob("*") if file.is_file()}
+
+        def must_refuse(arguments: tuple[str, ...], directory: Path, label: str) -> None:
+            before = snapshot(directory)
+            rejected = run_generator(*arguments, cwd=ROOT)
+            require(rejected.returncode != 0, f"{label} should have been rejected")
+            require(snapshot(directory) == before, f"{label} changed files or created backups")
+
+        # A manifest is not permission to overwrite or delete arbitrary user files.
+        own_file = asset_dir / "projects" / "my-own.svg"
+        own_file.write_text("personal artwork", encoding="utf-8")
+        must_refuse(args, target, "Unowned asset in a managed directory")
+        own_file.unlink()
+        manifest.write_text(json.dumps({"files": ["../my-own.svg"]}), encoding="utf-8")
+        must_refuse(args, target, "Unsafe manifest entry")
+        manifest.write_bytes(original_manifest)
+
+        # A generated filename can collide with an unowned file after a config update.
+        manifest_entries = json.loads(original_manifest)
+        manifest_entries["files"].remove("projects/cpython-light.svg")
+        manifest.write_text(json.dumps(manifest_entries), encoding="utf-8")
+        must_refuse(args, target, "Unowned asset with a generated filename")
+        manifest.write_bytes(original_manifest)
+
+        bundle = temp / "bundle"
+        bundle_args = ("--output-dir", str(bundle), "--theme-previews", "--yes")
+        result = run_generator(*bundle_args, cwd=ROOT)
+        require(result.returncode == 0, f"Initial bundle setup failed: {result.stderr}")
+        (bundle / generate.ASSET_PREFIX / "personal.txt").write_text("keep", encoding="utf-8")
+        must_refuse(bundle_args, bundle, "Unowned bundle asset")
+
+        redirected = temp / "redirected-profile"
+        redirected.mkdir()
+        (redirected / "README.md").write_text("# Redirected\n", encoding="utf-8")
+        outside = temp / "outside-assets"
+        outside.mkdir()
+        try:
+            (redirected / "assets").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            print("NOTE: directory symlink test skipped (OS does not grant symlink creation).")
+        else:
+            outside_before = snapshot(outside)
+            must_refuse(("--target-dir", str(redirected), "--install", "--cards-only", "--yes"),
+                        redirected, "Redirected assets parent")
+            require(snapshot(outside) == outside_before, "Installer wrote through a directory symlink")
+
+
 def main() -> int:
     config = generate.validate_config(json.loads((ROOT / "profile.json").read_text(encoding="utf-8")))
     verify_repository_preview(config)
@@ -386,11 +448,13 @@ def main() -> int:
     card_count = verify_cards(config)
     verify_security_and_determinism(config)
     verify_install_flows(config)
+    verify_asset_ownership()
     print("PASS: root demo, template-only installation message, and both visible credits")
     print(f"PASS: adaptive/light/dark previews and {card_count} distributed card assets")
     print(f"PASS: {screenshot_count} non-empty PNG previews have the expected desktop, mobile, and exact-width dimensions")
     print("PASS: 160px, 180px, 240px, 320px, 440px, and 640px vector-bound estimates; long/special text; HTTPS and SVG input safety")
     print("PASS: new full-profile installation; cards-only integration/update, no duplicated headings, backups, and legacy --append alias")
+    print("PASS: asset ownership, manifest path validation, redirected directories and conflict preflight")
     print("PASS: custom light/dark accent colors flow into the animated header and cards")
     print("NOTE: these are local structural/layout checks, not a browser or GitHub rendering test.")
     return 0

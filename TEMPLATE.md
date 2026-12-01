@@ -12,6 +12,8 @@ The template and generator are maintained at [itsCarlosDev/modern-github-profile
 
 ## Create a new profile
 
+Requirements: Python 3.10 or later and Git. No Python packages need to be installed.
+
 1. From the template repository, choose **Use this template → Create a new repository**. Name it exactly after your GitHub username. Create it **private first**, so the sample profile is not displayed publicly while you personalize it.
 2. Clone the new repository to your computer and edit `profile.json`.
 3. From the repository root, run:
